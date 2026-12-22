@@ -1,0 +1,423 @@
+{
+  "entities": {
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "User reading preferences and daily reading goal without storing PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dailyGoalMinutes": {
+          "type": "number",
+          "description": "Target minutes of reading per day (5-360)."
+        },
+        "readerTheme": {
+          "type": "string",
+          "enum": ["paper", "sepia", "night"]
+        },
+        "readerFont": {
+          "type": "string",
+          "enum": ["serif", "sans"]
+        },
+        "readerFontSize": {
+          "type": "number",
+          "description": "Reader font size in pixels (14-26)."
+        },
+        "readerLineHeight": {
+          "type": "number",
+          "description": "Reader line height ratio (1.4-2.1)."
+        },
+        "readerWidth": {
+          "type": "string",
+          "enum": ["narrow", "medium", "wide"]
+        },
+        "readerMode": {
+          "type": "string",
+          "enum": ["scroll", "paged"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "dailyGoalMinutes",
+        "readerTheme",
+        "readerFont",
+        "readerFontSize",
+        "readerLineHeight",
+        "readerWidth",
+        "readerMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LibraryEntry": {
+      "title": "LibraryEntry",
+      "description": "Tracks user status and reading progress for a curated or custom book.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["reading", "want", "finished"]
+        },
+        "currentChapter": {
+          "type": "number"
+        },
+        "currentPage": {
+          "type": "number"
+        },
+        "totalChapters": {
+          "type": "number"
+        },
+        "progressPercent": {
+          "type": "number"
+        },
+        "totalMinutesRead": {
+          "type": "number"
+        },
+        "lastReadAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "bookId",
+        "status",
+        "currentChapter",
+        "currentPage",
+        "totalChapters",
+        "progressPercent",
+        "totalMinutesRead",
+        "lastReadAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomBook": {
+      "title": "CustomBook",
+      "description": "Metadata for a user-created or imported book.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Roman", "Öykü", "Deneme", "Şiir"]
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "chapterCount": {
+          "type": "number"
+        },
+        "estimatedMinutes": {
+          "type": "number"
+        },
+        "coverAccent": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "author",
+        "category",
+        "summary",
+        "chapterCount",
+        "estimatedMinutes",
+        "coverAccent",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomBookChapter": {
+      "title": "CustomBookChapter",
+      "description": "A single chapter document belonging to a CustomBook.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "order": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "bookId",
+        "order",
+        "title",
+        "content",
+        "createdAt"
+      ]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "Saved bookmark inside a book chapter.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "chapterIndex": {
+          "type": "number"
+        },
+        "chapterTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "excerpt": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "bookId",
+        "bookTitle",
+        "chapterIndex",
+        "chapterTitle",
+        "excerpt",
+        "createdAt"
+      ]
+    },
+    "ReadingNote": {
+      "title": "ReadingNote",
+      "description": "Highlighted passage and optional personal annotation inside a book.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "bookAuthor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "chapterIndex": {
+          "type": "number"
+        },
+        "chapterTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "paragraphIndex": {
+          "type": "number"
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "color": {
+          "type": "string",
+          "enum": ["amber", "sage", "cobalt"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "bookId",
+        "bookTitle",
+        "bookAuthor",
+        "chapterIndex",
+        "chapterTitle",
+        "paragraphIndex",
+        "quote",
+        "note",
+        "color",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReadingLog": {
+      "title": "ReadingLog",
+      "description": "Daily reading activity summary keyed by YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "minutes": {
+          "type": "number"
+        },
+        "pagesRead": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "dateKey",
+        "minutes",
+        "pagesRead",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "User reading preferences and daily reading goal."
+    },
+    "/users/{userId}/library/{bookId}": {
+      "schema": { "$ref": "#/entities/LibraryEntry" },
+      "description": "Reading status and progress entries per book for the user."
+    },
+    "/users/{userId}/customBooks/{bookId}": {
+      "schema": { "$ref": "#/entities/CustomBook" },
+      "description": "Metadata for books added or imported by the user."
+    },
+    "/users/{userId}/customBooks/{bookId}/chapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/CustomBookChapter" },
+      "description": "Chapters belonging to a user's custom book."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "Book chapter bookmarks saved by the user."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/ReadingNote" },
+      "description": "Highlights and personal notes saved by the user."
+    },
+    "/users/{userId}/readingLogs/{dateKey}": {
+      "schema": { "$ref": "#/entities/ReadingLog" },
+      "description": "Daily reading minutes and page counts per user."
+    }
+  }
+}

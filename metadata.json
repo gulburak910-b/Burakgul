@@ -1,0 +1,8 @@
+{
+  "name": "BSahife",
+  "description": "Kişisel kitaplığınızı yönetebileceğiniz, odaklanmış okuma modunda alıntı ve not alabileceğiniz sade ve modern bir kitap okuma uygulaması.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

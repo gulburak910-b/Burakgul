@@ -1,0 +1,395 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Shared Primitives ----------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(dateKey) {
+      return dateKey is string && dateKey.size() == 10 && dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedNumber(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    // ---------- Validation Blueprints ----------
+    function isValidUserPreferences(data) {
+      return data.keys().hasAll([
+        'ownerId', 'dailyGoalMinutes', 'readerTheme', 'readerFont',
+        'readerFontSize', 'readerLineHeight', 'readerWidth', 'readerMode',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'dailyGoalMinutes', 'readerTheme', 'readerFont',
+        'readerFontSize', 'readerLineHeight', 'readerWidth', 'readerMode',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && isBoundedNumber(data.dailyGoalMinutes, 5, 360)
+      && data.readerTheme in ['paper', 'sepia', 'night']
+      && data.readerFont in ['serif', 'sans']
+      && isBoundedNumber(data.readerFontSize, 14, 26)
+      && isBoundedNumber(data.readerLineHeight, 1.4, 2.1)
+      && data.readerWidth in ['narrow', 'medium', 'wide']
+      && data.readerMode in ['scroll', 'paged']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidLibraryEntry(data, bookId) {
+      return data.keys().hasAll([
+        'ownerId', 'bookId', 'status', 'currentChapter', 'currentPage',
+        'totalChapters', 'progressPercent', 'totalMinutesRead',
+        'lastReadAt', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'bookId', 'status', 'currentChapter', 'currentPage',
+        'totalChapters', 'progressPercent', 'totalMinutesRead',
+        'lastReadAt', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && isValidId(data.bookId)
+      && data.bookId == bookId
+      && data.status in ['reading', 'want', 'finished']
+      && isBoundedNumber(data.currentChapter, 0, 500)
+      && isBoundedNumber(data.currentPage, 0, 5000)
+      && isBoundedNumber(data.totalChapters, 1, 500)
+      && isBoundedNumber(data.progressPercent, 0, 100)
+      && isBoundedNumber(data.totalMinutesRead, 0, 100000)
+      && data.lastReadAt is timestamp
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomBook(data) {
+      return data.keys().hasAll([
+        'ownerId', 'title', 'author', 'category', 'summary',
+        'chapterCount', 'estimatedMinutes', 'coverAccent',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'title', 'author', 'category', 'summary',
+        'chapterCount', 'estimatedMinutes', 'coverAccent',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && isBoundedString(data.title, 1, 160)
+      && isBoundedString(data.author, 1, 120)
+      && data.category in ['Roman', 'Öykü', 'Deneme', 'Şiir']
+      && isBoundedString(data.summary, 0, 600)
+      && isBoundedNumber(data.chapterCount, 1, 100)
+      && isBoundedNumber(data.estimatedMinutes, 1, 2000)
+      && data.coverAccent is string
+      && data.coverAccent.size() == 7
+      && data.coverAccent.matches('^#[0-9a-fA-F]{6}$')
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomBookChapter(data, bookId) {
+      return data.keys().hasAll([
+        'ownerId', 'bookId', 'order', 'title', 'content', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'bookId', 'order', 'title', 'content', 'createdAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && isValidId(data.bookId)
+      && data.bookId == bookId
+      && isBoundedNumber(data.order, 0, 200)
+      && isBoundedString(data.title, 1, 160)
+      && isBoundedString(data.content, 1, 60000)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidBookmark(data) {
+      return data.keys().hasAll([
+        'ownerId', 'bookId', 'bookTitle', 'chapterIndex',
+        'chapterTitle', 'excerpt', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'bookId', 'bookTitle', 'chapterIndex',
+        'chapterTitle', 'excerpt', 'createdAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && isValidId(data.bookId)
+      && isBoundedString(data.bookTitle, 1, 160)
+      && isBoundedNumber(data.chapterIndex, 0, 500)
+      && isBoundedString(data.chapterTitle, 1, 160)
+      && isBoundedString(data.excerpt, 0, 300)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidReadingNote(data) {
+      return data.keys().hasAll([
+        'ownerId', 'bookId', 'bookTitle', 'bookAuthor',
+        'chapterIndex', 'chapterTitle', 'paragraphIndex',
+        'quote', 'note', 'color', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'bookId', 'bookTitle', 'bookAuthor',
+        'chapterIndex', 'chapterTitle', 'paragraphIndex',
+        'quote', 'note', 'color', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && isValidId(data.bookId)
+      && isBoundedString(data.bookTitle, 1, 160)
+      && isBoundedString(data.bookAuthor, 1, 120)
+      && isBoundedNumber(data.chapterIndex, 0, 500)
+      && isBoundedString(data.chapterTitle, 1, 160)
+      && isBoundedNumber(data.paragraphIndex, 0, 5000)
+      && isBoundedString(data.quote, 1, 1500)
+      && isBoundedString(data.note, 0, 2000)
+      && data.color in ['amber', 'sage', 'cobalt']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidReadingLog(data, dateKey) {
+      return data.keys().hasAll([
+        'ownerId', 'dateKey', 'minutes', 'pagesRead', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'dateKey', 'minutes', 'pagesRead', 'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && isValidDateKey(data.dateKey)
+      && data.dateKey == dateKey
+      && isBoundedNumber(data.minutes, 0, 1440)
+      && isBoundedNumber(data.pagesRead, 0, 10000)
+      && data.updatedAt is timestamp;
+    }
+
+    // ---------- /users/{userId} (Preferences & Reading Goal, no PII) ----------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPreferences(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPreferences(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update reader preferences or daily reading goal
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'dailyGoalMinutes', 'readerTheme', 'readerFont',
+            'readerFontSize', 'readerLineHeight', 'readerWidth',
+            'readerMode', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // ---------- /users/{userId}/library/{bookId} ----------
+      match /library/{bookId} {
+        allow get: if isValidId(userId) && isValidId(bookId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(bookId)
+          && isOwner(userId)
+          && isValidLibraryEntry(incoming(), bookId)
+          && incoming().lastReadAt == request.time
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(bookId)
+          && isOwner(userId)
+          && isValidLibraryEntry(incoming(), bookId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().bookId == existing().bookId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Update reading progress
+            (
+              incoming().lastReadAt == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'currentChapter', 'currentPage', 'totalChapters',
+                'progressPercent', 'totalMinutesRead', 'lastReadAt', 'updatedAt'
+              ])
+            )
+            // Action: Change reading shelf status
+            || (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'progressPercent', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(userId) && isValidId(bookId) && isOwner(userId);
+      }
+
+      // ---------- /users/{userId}/customBooks/{bookId} ----------
+      match /customBooks/{bookId} {
+        allow get: if isValidId(userId) && isValidId(bookId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(bookId)
+          && isOwner(userId)
+          && isValidCustomBook(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(bookId)
+          && isOwner(userId)
+          && isValidCustomBook(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Update custom book metadata
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'author', 'category', 'summary',
+              'chapterCount', 'estimatedMinutes', 'coverAccent', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(bookId) && isOwner(userId);
+
+        // ---------- /users/{userId}/customBooks/{bookId}/chapters/{chapterId} ----------
+        match /chapters/{chapterId} {
+          allow get: if isValidId(userId)
+            && isValidId(bookId)
+            && isValidId(chapterId)
+            && isOwner(userId)
+            && exists(/databases/$(database)/documents/users/$(userId)/customBooks/$(bookId));
+          allow list: if isOwner(userId)
+            && existing().ownerId == request.auth.uid
+            && exists(/databases/$(database)/documents/users/$(userId)/customBooks/$(bookId));
+          allow create: if isValidId(userId)
+            && isValidId(bookId)
+            && isValidId(chapterId)
+            && isOwner(userId)
+            && isValidCustomBookChapter(incoming(), bookId)
+            && incoming().createdAt == request.time
+            && existsAfter(/databases/$(database)/documents/users/$(userId)/customBooks/$(bookId));
+          allow update: if isValidId(userId)
+            && isValidId(bookId)
+            && isValidId(chapterId)
+            && isOwner(userId)
+            && isValidCustomBookChapter(incoming(), bookId)
+            && incoming().ownerId == existing().ownerId
+            && incoming().bookId == existing().bookId
+            && incoming().createdAt == existing().createdAt
+            && exists(/databases/$(database)/documents/users/$(userId)/customBooks/$(bookId))
+            && (
+              // Action: Edit chapter text or title
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'order', 'title', 'content'
+              ])
+            );
+          allow delete: if isValidId(userId)
+            && isValidId(bookId)
+            && isValidId(chapterId)
+            && isOwner(userId);
+        }
+      }
+
+      // ---------- /users/{userId}/bookmarks/{bookmarkId} ----------
+      match /bookmarks/{bookmarkId} {
+        allow get: if isValidId(userId) && isValidId(bookmarkId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(bookmarkId)
+          && isOwner(userId)
+          && isValidBookmark(incoming())
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(bookmarkId) && isOwner(userId);
+      }
+
+      // ---------- /users/{userId}/notes/{noteId} ----------
+      match /notes/{noteId} {
+        allow get: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(noteId)
+          && isOwner(userId)
+          && isValidReadingNote(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(noteId)
+          && isOwner(userId)
+          && isValidReadingNote(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().bookId == existing().bookId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Edit personal note or highlight color
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'note', 'color', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+      }
+
+      // ---------- /users/{userId}/readingLogs/{dateKey} ----------
+      match /readingLogs/{dateKey} {
+        allow get: if isValidId(userId) && isValidDateKey(dateKey) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidDateKey(dateKey)
+          && isOwner(userId)
+          && isValidReadingLog(incoming(), dateKey)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidDateKey(dateKey)
+          && isOwner(userId)
+          && isValidReadingLog(incoming(), dateKey)
+          && incoming().ownerId == existing().ownerId
+          && incoming().dateKey == existing().dateKey
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Increment daily reading minutes and pages
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'minutes', 'pagesRead', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidDateKey(dateKey) && isOwner(userId);
+      }
+    }
+  }
+}
